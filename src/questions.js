@@ -1,19 +1,11 @@
 import path from 'node:path';
 import * as p from '@clack/prompts';
+import { ask } from './navigation.js';
 import { fetchVersions } from './versions.js';
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-async function ask(fn, opts) {
-  const value = await fn(opts);
-  if (p.isCancel(value)) {
-    p.cancel('Generation cancelled.');
-    process.exit(0);
-  }
-  return value;
-}
 
 const toOptions = (list) =>
   list.map((o) => (Array.isArray(o) ? { value: o[0], label: o[1], hint: o[2] } : o));
@@ -560,18 +552,27 @@ async function askDeploy(prev, project, backend, ops) {
 // Entry point
 // ---------------------------------------------------------------------------
 
+// Fetched once per run: going back replays the questionnaire from the start.
+const versionsCache = new Map();
+
+async function loadVersions(spring, angular) {
+  const key = `${spring}:${angular}`;
+  if (!versionsCache.has(key)) {
+    const spin = p.spinner();
+    spin.start('Fetching the latest versions (Spring Initializr, npm)');
+    const versions = await fetchVersions({ spring, angular });
+    spin.stop(versions.online ? 'Latest versions fetched' : 'Offline: using default version lists');
+    versionsCache.set(key, versions);
+  }
+  return versionsCache.get(key);
+}
+
 export async function askAll(prev = {}) {
   const project = await askProject(prev.project ?? {});
   const conventions = await askConventions(prev.conventions ?? {});
   const has = (part) => project.parts.includes(part);
 
-  let versions;
-  if (has('backend') || has('frontend')) {
-    const spin = p.spinner();
-    spin.start('Fetching the latest versions (Spring Initializr, npm)');
-    versions = await fetchVersions({ spring: has('backend'), angular: has('frontend') });
-    spin.stop(versions.online ? 'Latest versions fetched' : 'Offline: using default version lists');
-  }
+  const versions = has('backend') || has('frontend') ? await loadVersions(has('backend'), has('frontend')) : undefined;
 
   const backend = has('backend') ? await askBackend(prev.backend ?? {}, project, versions) : undefined;
   const frontend = has('frontend') ? await askFrontend(prev.frontend ?? {}, backend, project, versions) : undefined;

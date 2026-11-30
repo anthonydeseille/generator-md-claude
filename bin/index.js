@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import * as p from '@clack/prompts';
+import { withBackNavigation } from '../src/navigation.js';
 import { offerBootstrap } from '../src/next-step.js';
 import { askAll } from '../src/questions.js';
 import { renderAll } from '../src/render/index.js';
@@ -50,7 +51,13 @@ async function main() {
     if (err.code !== 'ENOENT') throw new Error(`Cannot read ${CONFIG_FILE}: ${err.message}`);
   }
 
-  p.intro(' md-claude · CLAUDE.md for Spring Boot / Angular ');
+  const header = () => {
+    p.intro(' md-claude · CLAUDE.md for Spring Boot / Angular ');
+    if (args['skip-prompts']) return;
+    if (previous) p.log.info(`${CONFIG_FILE} found: previous answers are offered as defaults.`);
+    p.log.info('Shift+Tab: previous question · Ctrl+C: quit');
+  };
+  header();
 
   let answers;
   if (args['skip-prompts']) {
@@ -65,8 +72,7 @@ async function main() {
     answers = previous.answers;
     p.log.info(`Regenerating from ${CONFIG_FILE}.`);
   } else {
-    if (previous) p.log.info(`${CONFIG_FILE} found: previous answers are offered as defaults.`);
-    answers = await askAll(previous?.answers ?? {});
+    answers = await withBackNavigation(() => askAll(previous?.answers ?? {}), header);
   }
 
   const files = renderAll(answers);

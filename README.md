@@ -20,6 +20,8 @@ Run it at the root of your project. Options:
 
 The latest Spring Boot, Java and Angular versions are fetched from Spring Initializr and the npm registry when the questionnaire starts (static fallback lists when offline).
 
+During the questionnaire, press `Shift+Tab` to go back to the previous question (your answer is preselected) and `Ctrl+C` to quit.
+
 ## Supported layouts
 
 | Layout | What the generator adds |
