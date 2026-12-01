@@ -37,7 +37,7 @@ In every case you can say where deployment lives: in the repository, in a separa
 
 - `CLAUDE.md`: overview, commands, git conventions, Kubernetes safety rules (always loaded by Claude).
 - `backend/CLAUDE.md`, `frontend/CLAUDE.md`, `deploy/CLAUDE.md`: detailed rules, loaded only when Claude works in that directory (merged into the root file when the directory is `.`).
-- `.claude/settings.json`: permissions (read access outside production, writes require approval, `delete` and production denied). Merged with any existing file; nothing is removed.
+- `.claude/settings.json`: permissions (read access outside production, writes require approval, `delete` and production denied). Claude is also denied reading credential files, depending on your stack: `~/.m2/settings.xml`, `~/.gradle/gradle.properties`, `~/.npmrc` and project `.npmrc`, `~/.yarnrc.yml`, `~/.kube/config`, `~/.docker/config.json`. Builds still read them normally. Merged with any existing file; nothing is removed.
 - `.claude/commands/bootstrap.md`: the `/bootstrap [backend|frontend|deploy]` command, to run once in Claude Code. It scaffolds the skeleton with Spring Initializr and the Angular CLI, then adds what Initializr does not provide (springdoc, MapStruct, ArchUnit, Spotless, Jib, ShedLock…). Versions come from Initializr and Maven Central, never from Claude’s memory. It overwrites nothing and deploys nothing. At the end of the questionnaire, if the project is not scaffolded yet, the generator offers to open Claude Code with `/bootstrap` directly.
 - `.md-claude.json`: your answers, to commit. Running the tool again offers them as defaults.
 
@@ -46,3 +46,5 @@ In every `CLAUDE.md`, everything below the `<!-- md-claude:manual … -->` line 
 ## Known limitation
 
 Claude Code permission rules are prefix matches. Blocking production therefore relies on the `kubectl --context <ctx> -n <ns> <verb>` order enforced in CLAUDE.md. The real safeguard remains a kubeconfig/RBAC with no production access for Claude’s session.
+
+Likewise, `Read(...)` deny rules only block Claude’s file tools: a Bash command such as `cat ~/.npmrc` is not covered unless Claude Code’s sandbox is enabled (`/sandbox`). Keep secrets out of these files where possible: `${env.NEXUS_PASSWORD}` in `settings.xml`, `${NPM_TOKEN}` in `.npmrc`.
