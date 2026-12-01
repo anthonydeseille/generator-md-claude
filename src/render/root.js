@@ -1,5 +1,6 @@
 import { backendCommands, frontendCommands } from './commands.js';
 import { CI, clusterSafetyRules } from './deploy.js';
+import { devcontainerRules } from './devcontainer.js';
 import { splitList, where } from './util.js';
 
 const LANG = { fr: 'French', en: 'English' };
@@ -106,6 +107,7 @@ export function rootDoc(a) {
       { title: 'Conventions', lines: conventions(a) },
       { title: 'Way of working', lines: workflow(a) },
       { title: 'Kubernetes safety rules', lines: clusterSafetyRules(a.ops) },
+      { title: 'Dev container', lines: devcontainerRules(a) },
       { title: 'Forbidden', lines: forbidden },
     ],
   };

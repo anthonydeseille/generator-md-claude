@@ -7,6 +7,8 @@ export function buildPermissions(a) {
   const allow = [];
   const ask = [];
   const deny = ['Read(./.env)', 'Read(./.env.*)', 'Read(./**/secrets/**)', ...credentialFiles(a).map((f) => `Read(${f})`)];
+  // Claude must not widen its own sandbox (firewall allowlist, mounts).
+  if (a.devcontainer?.enabled) deny.push('Edit(./.devcontainer/**)');
 
   if (a.backend) {
     const w = backendCommands(a.backend).wrapper;
