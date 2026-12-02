@@ -6,7 +6,9 @@ const bash = (cmd) => `Bash(${cmd}:*)`;
 export function buildPermissions(a) {
   const allow = [];
   const ask = [];
-  const deny = ['Read(./.env)', 'Read(./.env.*)', 'Read(./**/secrets/**)'];
+  const deny = ['Read(./.env)', 'Read(./.env.*)', 'Read(./**/secrets/**)', ...credentialFiles(a).map((f) => `Read(${f})`)];
+  // Claude must not widen its own sandbox (firewall allowlist, mounts).
+  if (a.devcontainer?.enabled) deny.push('Edit(./.devcontainer/**)');
 
   if (a.backend) {
     const w = backendCommands(a.backend).wrapper;
@@ -79,6 +81,22 @@ export function buildPermissions(a) {
   }
 
   return { allow, ask, deny };
+}
+
+/**
+ * Files that usually hold registry or cluster credentials. Builds still read them;
+ * only Claude's file tools are blocked (Bash can bypass this outside a sandbox).
+ */
+function credentialFiles(a) {
+  const files = ['~/.docker/config.json'];
+  if (a.backend?.build === 'maven') files.push('~/.m2/settings.xml', '~/.m2/settings-security.xml');
+  if (a.backend?.build === 'gradle') files.push('~/.gradle/gradle.properties');
+  if (a.frontend) {
+    files.push('~/.npmrc', './**/.npmrc');
+    if (a.frontend.packageManager === 'yarn') files.push('~/.yarnrc.yml');
+  }
+  if (a.ops?.orchestrator && a.ops.orchestrator !== 'none') files.push('~/.kube/config');
+  return files;
 }
 
 const uniq = (arr) => [...new Set(arr)];
