@@ -2,6 +2,7 @@ import path from 'node:path';
 import { backendDoc } from './backend.js';
 import { bootstrapCommand } from './bootstrap.js';
 import { deployDoc } from './deploy.js';
+import { devcontainerFiles } from './devcontainer.js';
 import { frontendDoc } from './frontend.js';
 import { rootDoc } from './root.js';
 import { buildPermissions } from './settings.js';
@@ -13,7 +14,7 @@ const finish = (lines) => `${lines.join('\n').replace(/\n{3,}/g, '\n\n').trimEnd
 
 /**
  * Returns the list of files to write:
- * [{ path, kind: 'markdown', content } | { path, kind: 'settings', permissions }]
+ * [{ path, kind: 'markdown', content } | { path, kind: 'settings', permissions } | { path, kind: 'file', content, mode? }]
  */
 export function renderAll(answers) {
   const { parts, dirs } = answers.project;
@@ -43,5 +44,6 @@ export function renderAll(answers) {
   if (answers.output.settings) {
     files.push({ path: path.join('.claude', 'settings.json'), kind: 'settings', permissions: buildPermissions(answers) });
   }
+  if (answers.devcontainer?.enabled) files.push(...devcontainerFiles(answers));
   return files;
 }

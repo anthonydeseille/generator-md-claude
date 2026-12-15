@@ -86,8 +86,18 @@ async function main() {
     return;
   }
 
+  // What the previous answers generated: plain files still identical to it can be replaced safely.
+  const previousOutput = new Map();
+  if (previous?.answers) {
+    try {
+      for (const f of renderAll(previous.answers)) if (f.kind === 'file') previousOutput.set(f.path, f.content);
+    } catch {
+      // Answers from an older version: every differing file is treated as edited by hand.
+    }
+  }
+
   const report = [];
-  for (const f of files) report.push(`${f.path}: ${await writeFile(cwd, f, { force: args.force })}`);
+  for (const f of files) report.push(`${f.path}: ${await writeFile(cwd, f, { force: args.force, previous: previousOutput })}`);
 
   await fs.writeFile(configPath, `${JSON.stringify({ version: CONFIG_VERSION, answers }, null, 2)}\n`, 'utf8');
   report.push(`${CONFIG_FILE}: saved`);

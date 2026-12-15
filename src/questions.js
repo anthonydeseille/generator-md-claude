@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import * as p from '@clack/prompts';
 import { ask } from './navigation.js';
@@ -548,6 +550,43 @@ async function askDeploy(prev, project, backend, ops) {
   return result;
 }
 
+/** Isolated dev container: Claude runs behind a firewall, without host credentials. */
+async function askDevcontainer(prev, backend, ops) {
+  const enabled = await confirm(
+    'Generate an isolated dev container for Claude Code (.devcontainer/: network allowlist, no host credentials)?',
+    prev.enabled ?? false,
+  );
+  if (!enabled) return { enabled };
+
+  let docker = 'none';
+  if (backend?.libs.includes('testcontainers') || ops.compose) {
+    docker = await select(
+      'Docker inside the dev container (Testcontainers, docker compose)?',
+      [
+        ['none', 'No Docker', 'strongest isolation · integration tests run outside the container'],
+        ['sidecar', 'Docker-in-Docker sidecar', 'privileged, its network is not behind the firewall'],
+      ],
+      prev.docker,
+    );
+  }
+  const domains = await text('Extra domains to allow (internal Maven/npm registries…, comma-separated, empty if none)', prev.domains, {
+    placeholder: 'nexus.example.com, artifactory.example.com',
+  });
+  const env = await text('Host environment variables to pass in (registry tokens…, comma-separated, empty if none)', prev.env, {
+    placeholder: 'NPM_TOKEN, NEXUS_USER, NEXUS_PASSWORD',
+    validate: (v) => (/^[\w\s,]*$/.test(v ?? '') ? undefined : 'Variable names only, separated by commas'),
+  });
+  let kubeconfig;
+  if (ops.orchestrator !== 'none') {
+    kubeconfig = await text('Non-production kubeconfig to mount read-only (empty = no cluster access from the container)', prev.kubeconfig, {
+      placeholder: '~/.kube/config-dev',
+      validate: (v) =>
+        !v?.trim() || existsSync(v.trim().replace(/^~(?=\/|$)/, os.homedir())) ? undefined : 'File not found on this machine',
+    });
+  }
+  return { enabled, docker, domains, env, kubeconfig };
+}
+
 // ---------------------------------------------------------------------------
 // Entry point
 // ---------------------------------------------------------------------------
@@ -587,5 +626,7 @@ export async function askAll(prev = {}) {
       : false,
   };
 
-  return { project, conventions, backend, frontend, ops, deploy, output };
+  const devcontainer = await askDevcontainer(prev.devcontainer ?? {}, backend, ops);
+
+  return { project, conventions, backend, frontend, ops, deploy, output, devcontainer };
 }

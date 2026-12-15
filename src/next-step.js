@@ -34,6 +34,14 @@ export async function offerBootstrap(cwd, answers, { interactive }) {
 
   const hint = `Next step: run \`claude\` in this directory, then type /bootstrap (to scaffold: ${pending.join(', ')}).`;
 
+  // Sandboxed project: Claude must start inside the container, not on the host.
+  if (answers.devcontainer?.enabled) {
+    p.log.info(
+      `Next step: open the project in its dev container (VS Code: "Dev Containers: Reopen in Container", or \`devcontainer up --workspace-folder .\`), run \`claude\` there, then type /bootstrap (to scaffold: ${pending.join(', ')}).`,
+    );
+    return false;
+  }
+
   if (!interactive || !claudeAvailable()) {
     p.log.info(hint);
     return false;
