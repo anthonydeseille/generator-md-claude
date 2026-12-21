@@ -5,6 +5,8 @@ const DB = {
   oracle: 'Oracle',
   sqlserver: 'SQL Server',
 };
+// MySQL and MariaDB (InnoDB) index foreign keys on their own.
+const NO_FK_INDEX = ['postgresql', 'oracle', 'sqlserver'];
 const PERSISTENCE = { jpa: 'Spring Data JPA (Hibernate)', jdbc: 'Spring Data JDBC / JdbcClient', jooq: 'jOOQ' };
 const LIBS = {
   lombok: 'Lombok',
@@ -68,10 +70,27 @@ function codeRules(b, a) {
     has('springdoc') &&
       `- Every endpoint is documented (\`@Operation\`, \`@ApiResponse\`)${generatedClient ? ': the OpenAPI spec is used to generate the Angular client, so every API change must be reflected in it' : ''}.`,
     has('security') && '- Spring Security: every endpoint is authenticated by default; each `permitAll()` must be justified.',
-    jpa && '- `spring.jpa.open-in-view=false`; watch out for N+1 queries (`@EntityGraph` or `JOIN FETCH`).',
+    jpa && '- `spring.jpa.open-in-view=false`.',
     jpa &&
       b.migration !== 'none' &&
       `- \`spring.jpa.hibernate.ddl-auto=validate\`: the schema is managed by ${b.migration === 'flyway' ? 'Flyway' : 'Liquibase'} only.`,
+  ];
+}
+
+function performance(b) {
+  const jpa = b.persistence === 'jpa';
+  return [
+    jpa &&
+      '- Every association is explicitly `fetch = FetchType.LAZY`, including `@ManyToOne` and `@OneToOne` (EAGER by default in JPA).',
+    jpa &&
+      '- Load the associations a use case needs in a single query (`JOIN FETCH` or `@EntityGraph`); never trigger lazy loading in a loop (N+1).',
+    jpa &&
+      '- Never combine a collection fetch with `Pageable` (pagination happens in memory): page over the ids first, then fetch. At most one collection per query.',
+    jpa && '- Read-only use cases: prefer DTO projections, in `@Transactional(readOnly = true)`.',
+    !jpa && '- Never run a query inside a loop (N+1): use a join or a single `IN` query.',
+    '- Endpoints returning a list that can grow are paginated.',
+    NO_FK_INDEX.includes(b.database) &&
+      `- ${DB[b.database]} does not index foreign keys: every new foreign key comes with its index${b.migration === 'none' ? '' : ' in the same migration'}, unless an existing index already starts with that column.`,
   ];
 }
 
@@ -195,6 +214,7 @@ export function backendDoc(a) {
       },
       { title: 'Architecture', lines: architecture(b) },
       { title: 'Code rules', lines: codeRules(b, a) },
+      { title: 'Performance', lines: performance(b) },
       { title: 'API contract', lines: apiContract(b, a) },
       { title: `Migrations (${b.migration === 'flyway' ? 'Flyway' : 'Liquibase'})`, lines: migrations(b, a) },
       { title: 'Running in a cluster', lines: runtime(b, a) },
